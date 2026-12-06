@@ -1,1 +1,1 @@
-Re-run with the Godot 4.7 Android SDK versions and combined Gradle export command.
+Rebuild after removing --editor from headless import.
