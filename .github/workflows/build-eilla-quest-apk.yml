@@ -100,7 +100,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP/godot-xr-template"
-          godot --headless --editor --import
+          godot --headless --import
 
       - name: Export Quest APK
         shell: bash
