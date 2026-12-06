@@ -356,9 +356,25 @@ func _collision_sphere_cast(
 	_hand_shape.radius = sphere_radius
 	_shape_query.shape = _hand_shape
 	_shape_query.transform = Transform3D(Basis.IDENTITY, start_position)
-	_shape_query.motion = movement
+	_shape_query.motion = Vector3.ZERO
 
 	var space := get_world_3d().direct_space_state
+
+	# Recover cleanly if a tracked hand begins a physics frame slightly inside a surface.
+	# cast_motion ignores shapes that are already overlapping at the start transform.
+	var starting_contact := space.get_rest_info(_shape_query)
+	if not starting_contact.is_empty():
+		var starting_normal: Vector3 = starting_contact.get("normal", -movement.normalized())
+		var starting_point: Vector3 = starting_contact.get("point", start_position)
+		var starting_depth := sphere_radius - (start_position - starting_point).dot(starting_normal)
+		if starting_depth > 0.0:
+			return {
+				"hit": true,
+				"position": start_position + starting_normal * (starting_depth + 0.001),
+				"normal": starting_normal.normalized()
+			}
+
+	_shape_query.motion = movement
 	var fractions := space.cast_motion(_shape_query)
 	if fractions.size() < 2 or fractions[0] >= 0.999999:
 		return {"hit": false, "position": start_position + movement, "normal": Vector3.UP}
