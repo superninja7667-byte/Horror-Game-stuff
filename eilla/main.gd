@@ -15,7 +15,7 @@ const VELOCITY_LIMIT := 0.4
 const MAX_JUMP_SPEED := 6.5
 const JUMP_MULTIPLIER := 1.1
 const HAND_RADIUS := 0.05
-const HEAD_RADIUS := 0.16
+const HEAD_RADIUS := 0.15
 const DEFAULT_SLIDE_FACTOR := 0.03
 const DEFAULT_PRECISION := 0.995
 const GRAVITY := 9.8
@@ -27,7 +27,6 @@ var left_controller: XRController3D
 var right_controller: XRController3D
 
 var _hand_shape := SphereShape3D.new()
-var _head_shape := SphereShape3D.new()
 var _shape_query := PhysicsShapeQueryParameters3D.new()
 
 var _tracking_initialized := false
