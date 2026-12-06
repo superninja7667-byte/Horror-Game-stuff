@@ -1,0 +1,125 @@
+name: Build eilla Quest APK
+
+on:
+  push:
+    branches: [eilla-quest-apk-test]
+    paths:
+      - 'eilla/**'
+      - '.github/workflows/build-eilla-quest-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2
+  OPENXR_VENDORS_VERSION: 5.1.0-stable
+
+jobs:
+  build-quest-apk:
+    name: Build native OpenXR APK for Meta Quest
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout eilla source
+        uses: actions/checkout@v4
+
+      - name: Get the Godot XR template
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/GodotVR/godot-xr-template.git "$RUNNER_TEMP/godot-xr-template"
+          mkdir -p "$RUNNER_TEMP/godot-xr-template/eilla"
+          cp eilla/main.gd eilla/main.tscn "$RUNNER_TEMP/godot-xr-template/eilla/"
+
+      - name: Configure eilla as an OpenXR app
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/godot-xr-template"
+          cat > project.godot <<'EOF'
+          config_version=5
+
+          [application]
+          config/name="eilla"
+          run/main_scene="res://eilla/main.tscn"
+          config/features=PackedStringArray("4.7")
+          config/icon="res://icon.png"
+
+          [rendering]
+          renderer/rendering_method="gl_compatibility"
+          renderer/rendering_method.mobile="gl_compatibility"
+          textures/vram_compression/import_etc2_astc=true
+
+          [xr]
+          openxr/enabled=true
+          openxr/default_action_map="res://openxr_action_map.tres"
+          openxr/foveation_level=3
+          openxr/foveation_dynamic=true
+          shaders/enabled=true
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("export_presets.cfg")
+          data = path.read_text()
+          data = data.replace('export_path="build/android-quest/Game.apk"', 'export_path="build/android-quest/eilla.apk"')
+          data = data.replace('package/unique_name="org.godotengine.xrtemplate"', 'package/unique_name="com.superninja7667.eilla"')
+          data = data.replace('version/name="1.0"', 'version/name="0.1.0"')
+          path.write_text(data)
+          PY
+
+      - name: Install Meta OpenXR vendor plugin
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/godot-xr-template"
+          curl -fsSL -o godotopenxrvendorsaddon.zip "https://github.com/GodotVR/godot_openxr_vendors/releases/download/${OPENXR_VENDORS_VERSION}/godotopenxrvendorsaddon.zip"
+          unzip -q godotopenxrvendorsaddon.zip -d vendor-addon
+          mkdir -p addons
+          cp -R vendor-addon/asset/addons/godotopenxrvendors addons/godotopenxrvendors
+          rm -rf vendor-addon godotopenxrvendorsaddon.zip
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
+
+      - name: Set up Godot and matching export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import Godot project
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/godot-xr-template"
+          godot --headless --editor --import
+
+      - name: Install Android build template
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/godot-xr-template"
+          godot --headless --install-android-build-template
+
+      - name: Export Quest APK
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/godot-xr-template"
+          godot --headless --export-debug "Android Quest"
+          test -s build/android-quest/eilla.apk
+          ls -lh build/android-quest/eilla.apk
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: eilla-quest-apk
+          path: ${{ runner.temp }}/godot-xr-template/build/android-quest/eilla.apk
+          if-no-files-found: error
+          retention-days: 14
