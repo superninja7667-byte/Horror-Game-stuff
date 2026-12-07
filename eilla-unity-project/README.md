@@ -63,3 +63,6 @@ The `Player` layer is deliberately excluded from `locomotionEnabledLayers`; the 
 ## Important testing note
 
 This environment does not have the Unity Editor or a connected Quest headset, so this source project has not been compiled by Unity or physically tested on Quest. The files are prepared for Unity 2022.3.62f1 and need an editor import/build and headset test before the movement can be called confirmed working.
+
+
+Cloud build check: Unity Android ARM64 APK workflow is configured in `.github/workflows/build-eilla-unity-quest-apk.yml`.
