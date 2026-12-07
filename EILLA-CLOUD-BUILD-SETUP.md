@@ -21,6 +21,8 @@ Unity Build Automation builds from a connected Git repository and supports Andro
    - Project subfolder path: `eilla-unity-project`
    - Unity version: auto-detect (or `2022.3.62f1`)
    - Platform: Android
+   - Builder OS: Windows 11 24H2 (the current UBA platform matrix lists Android as supported on this builder OS)
+   - Android SDK: choose the recommended SDK offered for Unity 2022.3.62f1
    - Android output: APK (leave **Build app bundles (.aab) instead of an APK** turned off)
    - Architecture: ARM64
 4. In **Advanced Settings → Script Hooks → Pre-Export Method**, enter:
