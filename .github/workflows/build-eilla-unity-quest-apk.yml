@@ -1,0 +1,48 @@
+name: Build eilla Unity Quest test APK
+
+on:
+  push:
+    branches: [eilla-unity-openxr]
+    paths:
+      - '.github/workflows/build-eilla-unity-quest-apk.yml'
+      - 'eilla-unity-project/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-quest-apk:
+    name: Unity 2022.3 Android ARM64 APK
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build Quest APK with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: eilla-unity-project
+          unityVersion: 2022.3.62f1
+          targetPlatform: Android
+          androidExportType: androidPackage
+          buildMethod: Eilla.Editor.EillaBuild.BuildQuestApk
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          test -s eilla-unity-project/Builds/Quest/eilla-quest-test.apk
+          file eilla-unity-project/Builds/Quest/eilla-quest-test.apk
+          sha256sum eilla-unity-project/Builds/Quest/eilla-quest-test.apk
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: eilla-unity-quest-test-apk
+          path: eilla-unity-project/Builds/Quest/eilla-quest-test.apk
+          if-no-files-found: error
+          retention-days: 14
