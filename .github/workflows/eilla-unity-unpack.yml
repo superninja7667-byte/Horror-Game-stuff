@@ -1,0 +1,45 @@
+name: Unpack Eilla Unity project source
+
+on:
+  push:
+    branches: [eilla-unity-openxr]
+    paths:
+      - '.ci/eilla-unity-project.tar.xz.b64'
+      - '.github/workflows/eilla-unity-unpack.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Unity build branch
+        uses: actions/checkout@v4
+        with:
+          ref: eilla-unity-openxr
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Expand the prepared Unity project
+        shell: bash
+        run: |
+          mkdir -p eilla-unity-project
+          base64 --decode .ci/eilla-unity-project.tar.xz.b64 | tar -xJf - -C eilla-unity-project
+          test -s eilla-unity-project/ProjectSettings/ProjectVersion.txt
+          test -s eilla-unity-project/Packages/manifest.json
+          test -s eilla-unity-project/Assets/Scripts/NewGorillaLocomotionScripts/Player.cs
+          test -s eilla-unity-project/Assets/Editor/EillaBuild.cs
+
+      - name: Commit the expanded Unity project
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add eilla-unity-project
+          if git diff --cached --quiet; then
+            echo "Unity source folder is already current."
+          else
+            git commit -m "Add expanded Eilla Unity Quest project"
+            git push origin HEAD:eilla-unity-openxr
+          fi
