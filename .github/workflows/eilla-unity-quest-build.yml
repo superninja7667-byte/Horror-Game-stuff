@@ -1,0 +1,62 @@
+name: Build eilla Unity Quest test APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-quest-apk:
+    name: Unity 2022.3 Android ARM64 APK
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Free runner disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Restore Unity source project from compressed archive
+        shell: bash
+        run: |
+          mkdir -p eilla-unity-project
+          base64 --decode .ci/eilla-unity-project.tar.xz.b64 | tar -xJf - -C eilla-unity-project
+          test -s eilla-unity-project/Assets/Scripts/NewGorillaLocomotionScripts/Player.cs
+          test -s eilla-unity-project/Assets/Editor/EillaBuild.cs
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: eilla-unity-project/Library
+          key: eilla-unity-2022.3.62f1-android-${{ hashFiles('.ci/eilla-unity-project.tar.xz.b64') }}
+          restore-keys: |
+            eilla-unity-2022.3.62f1-android-
+
+      - name: Build Quest APK with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: eilla-unity-project
+          unityVersion: 2022.3.62f1
+          targetPlatform: Android
+          androidExportType: androidPackage
+          buildMethod: Eilla.Editor.EillaBuild.BuildQuestApk
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          test -s eilla-unity-project/Builds/Quest/eilla-quest-test.apk
+          file eilla-unity-project/Builds/Quest/eilla-quest-test.apk
+          sha256sum eilla-unity-project/Builds/Quest/eilla-quest-test.apk
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: eilla-unity-quest-test-apk
+          path: eilla-unity-project/Builds/Quest/eilla-quest-test.apk
+          if-no-files-found: error
+          retention-days: 14
