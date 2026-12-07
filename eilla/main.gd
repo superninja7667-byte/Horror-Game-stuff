@@ -27,6 +27,7 @@ var left_controller: XRController3D
 var right_controller: XRController3D
 
 var _hand_shape := SphereShape3D.new()
+var _head_shape := SphereShape3D.new()
 var _shape_query := PhysicsShapeQueryParameters3D.new()
 
 var _tracking_initialized := false
