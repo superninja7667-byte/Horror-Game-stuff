@@ -148,7 +148,7 @@ body.light #pow button{background:#f6f7f9ee;color:#0b0d10}</style>
 <button id="nova">Supernova</button></div>
 <script type="text/plain" id="game">
 const c=document.getElementById('gl'),gl=c.getContext('webgl');let W,H,D;
-if(!gl)document.getElementById('goal').textContent="3D isn't supported in this app. Try another one";
+if(!gl)document.getElementById('goal').textContent="3D isn't supported in this app. Try another one";else gl.clearColor(.002,.003,.008,1);
 function size(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D}
 size();addEventListener('resize',size);
 const K=[{n:'Rock',m:1},{n:'Ice',m:1.4},{n:'Planet',m:6},{n:'Gas giant',m:25},{n:'Lava',m:5},{n:'Comet',m:.8},{n:'Black hole',m:120},
@@ -160,7 +160,7 @@ let B=[],P=[],kind=-1,paused=false,drag=null,won=0,lock=null;
 const G=2500,STAR={x:0,y:0,vx:0,vy:0,m:0,star:1},HOME={x:0,z:0,yaw:0,pitch:.75,dist:850};
 let cam={...HOME},ctr={x:0,z:0};
 let galCenter={x:0,z:0},currentAtlasGalaxyId=null;
-const GALAXY_VISUAL_SCALE=14,GALAXY_REVEAL_DIST=4300,COSMIC_REVEAL_DIST=235000,GALAXY_START_DISTANCE=70000,COSMIC_MAX_DIST=12000000;
+const GALAXY_VISUAL_SCALE=14,GALAXY_REVEAL_DIST=4300,COSMIC_REVEAL_DIST=235000,GALAXY_START_DISTANCE=70000,COSMIC_MAX_DIST=18000000;
 const rad=m=>5*Math.cbrt(m)+2,R_=b=>b.star?SR:rad(b.m);
 function forces(L){for(const b of L){b.ax=0;b.ay=0}
 for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){let a=L[i],b=L[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.max(Math.hypot(dx,dy),(R_(a)+R_(b))*.6),f=G/d**3;
@@ -210,7 +210,7 @@ function prog(v,f){const p=gl.createProgram();for(const[t,x]of[[gl.VERTEX_SHADER
 gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);return p}
 function texture(img){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const ax=gl.getExtension('EXT_texture_filter_anisotropic')||gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');if(ax)gl.texParameterf(gl.TEXTURE_2D,ax.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(ax.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));return t}
 const IMG=[...Array(18).keys()].map(k=>k==6||k==7?Array(3).fill(mk(k,3)):Array.from({length:k==2||k==0?3:1},(_,i)=>mk(k,i*11+k))).map(a=>[a[0],a[1]||a[0],a[2]||a[0]]);
-const T=[...Array(18).keys()].map(k=>Array.from({length:3},(_,i)=>texture(IMG[k][i]))),SKY=texture(sky());
+const T=[...Array(18).keys()].map(k=>Array.from({length:3},(_,i)=>texture(IMG[k][i]))),SKY=null;
 const ball=prog(`attribute vec3 p;uniform mat4 M;uniform vec4 o;varying vec3 n,w;void main(){n=p;w=p*o.w+o.xyz;gl_Position=M*vec4(w,1.);}`,
 `varying vec3 n,w;uniform sampler2D s;uniform float mode,spin,atm,spec,emit,bump,heat,time,city;uniform vec3 eye,tint,sun;uniform vec4 sc[6];uniform float sh[6];
 vec3 tx(vec3 N){return texture2D(s,vec2(atan(N.z,N.x)/6.2832+spin,acos(clamp(N.y,-1.,1.))/3.1416)).rgb;}
@@ -255,8 +255,8 @@ const ring=prog(`attribute vec3 p;uniform mat4 M;uniform vec4 o;varying vec2 q;v
 `varying vec2 q;uniform vec3 col;uniform float inr;void main(){float d=length(q);if(d<inr||d>1.)discard;float x=(d-inr)/(1.-inr);float b=(.55+.45*sin(x*38.))*(.7+.3*sin(x*11.))*smoothstep(0.,.08,x)*smoothstep(1.,.82,x);gl_FragColor=vec4(col*b,b*.8);}`);
 const dots=prog(`attribute vec3 p;uniform mat4 M;uniform float ps;void main(){gl_Position=M*vec4(p,1.);gl_PointSize=ps;}`,
 `uniform vec4 col;void main(){gl_FragColor=col;}`);
-const soft=prog(`attribute vec3 p;uniform mat4 M;uniform float ps,sc;void main(){gl_Position=M*vec4(p,1.);gl_PointSize=clamp(ps*sc/gl_Position.w,2.,90.);}`,
-`uniform vec4 col;void main(){float d=length(gl_PointCoord-.5)*2.;float f=pow(max(1.-d,0.),1.8);gl_FragColor=vec4(col.rgb*f,1.);}`);
+const soft=prog(`attribute vec3 p;uniform mat4 M;uniform float ps,sc;void main(){gl_Position=M*vec4(p,1.);gl_PointSize=clamp(ps*sc/gl_Position.w,.85,90.);}`,
+`uniform vec4 col;void main(){float d=length(gl_PointCoord-.5)*2.;float f=pow(max(1.-d,0.),1.8);gl_FragColor=vec4(col.rgb*f,col.a*f);}`);
 const U=(p,n)=>gl.getUniformLocation(p,n);
 const N1=128,N2=96,V=[],I=[];
 for(let j=0;j<=N2;j++)for(let i=0;i<=N1;i++){let a=i/N1*6.28319,b=j/N2*3.14159;V.push(Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a))}
@@ -269,7 +269,7 @@ let eye,F,Rt,Up,M;const FOV=Math.tan(.5);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function view(){let cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);
 F=[-cp*sy,-sp,-cp*cy];Rt=[cy,0,-sy];Up=cross(Rt,F);eye=[ctr.x-F[0]*cam.dist,-F[1]*cam.dist,ctr.z-F[2]*cam.dist];
-let asp=W/H,n=Math.max(.04,cam.dist*.000002),f=Math.max(40000,cam.dist*9+120000),x=1/(FOV*asp),y=1/FOV,A=(f+n)/(f-n),C=-2*f*n/(f-n),E=eye;
+let asp=W/H,n=Math.max(.05,cam.dist*.000008),f=Math.max(52000000,cam.dist*2.5+240000),x=1/(FOV*asp),y=1/FOV,A=(f+n)/(f-n),C=-2*f*n/(f-n),E=eye;
 M=new Float32Array([x*Rt[0],y*Up[0],A*F[0],F[0], x*Rt[1],y*Up[1],A*F[1],F[1], x*Rt[2],y*Up[2],A*F[2],F[2], -x*dot(Rt,E),-y*dot(Up,E),-A*dot(F,E)+C,-dot(F,E)])}
 function ground(sx,sy){let a=(sx/W*2-1)*FOV*W/H,b=(1-sy/H*2)*FOV,d=[0,1,2].map(i=>F[i]+Rt[i]*a+Up[i]*b);
 if(d[1]>-.01)return null;let t=-eye[1]/d[1];return[eye[0]+d[0]*t,eye[2]+d[2]*t]}
@@ -278,7 +278,8 @@ let px=(dot(v,Rt)/(z*FOV*W/H)+1)*W/2,py=(1-dot(v,Up)/(z*FOV))*H/2;
 if(Math.hypot(px-sx,py-sy)<Math.max(R_(b)/(z*FOV)*H/2,28)&&z<bz){bz=z;best=b}}return best}
 const pts=new Map();let two=null;
 function pair(){let a=[...pts.values()];return{d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),x:(a[0][0]+a[1][0])/2,y:(a[0][1]+a[1][1])/2}}
-const zoomBy=f=>cam.dist=Math.min(COSMIC_MAX_DIST,Math.max(lock?R_(lock)*1.16:2,cam.dist*f));
+const zoomBy=f=>cam.dist=Math.min(COSMIC_MAX_DIST,Math.max(lock?R_(lock)*1.06:.5,cam.dist*f));
+function zoomAt(sx,sy,f){if(lock){zoomBy(f);return}const before=ground(sx,sy);zoomBy(f);if(!before)return;view();const after=ground(sx,sy);if(after){cam.x+=before[0]-after[0];cam.z+=before[1]-after[1];ctr.x=cam.x;ctr.z=cam.z}}
 let power=null,aim=null;
 function explode(b){if(b.star)return $('nova').click();boom(b.x,b.y,120,'');FX.push({x:b.x,y:b.y,t:1,s:rad(b.m)*14});B=B.filter(o=>o!=b);die(b);
 if(b.m>.8&&b.k!=6){const n=Math.min(7,60-B.length),r=rad(b.m)+16;for(let i=0;i<n;i++){const a=i/n*6.283,v=55+Math.random()*60;B.push({nm:'Fragment',k:b.k==3?1:4,m:Math.min(.5,b.m/12),tx:0,x:b.x+Math.cos(a)*r,y:b.y+Math.sin(a)*r,vx:b.vx+Math.cos(a)*v,vy:b.vy+Math.sin(a)*v,tr:[],turn:0,a:0})}}say('BOOM')}
@@ -291,7 +292,7 @@ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);if(power&&!pts.size){pts.se
 if(pts.size==1)drag={g:ground(e.clientX,e.clientY),sx:e.clientX,sy:e.clientY,cx:e.clientX,cy:e.clientY,px:e.clientX,py:e.clientY,moved:0};
 else{drag=null;two=pair()}};
 c.onpointermove=e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(aim&&pts.size==1){aim.x=e.clientX;aim.y=e.clientY;return}
-if(pts.size>1){let n=pair();if(two){if(n.d>5&&two.d>5)zoomBy(two.d/n.d);
+if(pts.size>1){let n=pair();if(two){if(n.d>5&&two.d>5)zoomAt(n.x,n.y,two.d/n.d);
 if(!lock){let k=2*FOV*cam.dist/H,dx=(n.x-two.x)*k,dy=(n.y-two.y)*k,cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);cam.x-=dx*cy+dy*sy;cam.z-=-dx*sy+dy*cy}}two=n}
 else if(drag){drag.cx=e.clientX;drag.cy=e.clientY;if(Math.hypot(drag.cx-drag.sx,drag.cy-drag.sy)>10)drag.moved=1;
 if((lock||kind<0)&&drag.moved){cam.yaw-=(e.clientX-drag.px)*.006;cam.pitch=Math.min(1.5,Math.max(-1.5,cam.pitch+(e.clientY-drag.py)*.006))}drag.px=e.clientX;drag.py=e.clientY}};
@@ -304,12 +305,12 @@ if(aim){const t=aim.b;aim=null;if(t&&(t.star||B.includes(t))){if(power=='Explode
 if(power=='Push'){const q=ground(e.clientX,e.clientY);if(q){t.vx+=(q[0]-t.x)*.8;t.vy+=(q[1]-t.y)*.8}}}return}
 if(drag&&!drag.moved){const sx=e.clientX,sy=e.clientY,q=drag.g;
 if(kind<0&&cam.dist>=COSMIC_REVEAL_DIST*.9){const target=pickCosmicGalaxy(sx,sy);if(target){enterGalaxy(target);drag=null;return}}
-if(kind<0&&cam.dist>GALAXY_REVEAL_DIST*1.2&&cam.dist<COSMIC_REVEAL_DIST*.92){const target=pickGalaxyStar(sx,sy);if(target){enterRandomStarSystem(target);drag=null;return}}
 let hit=pick(sx,sy);
+if(!hit&&kind<0&&cam.dist<COSMIC_REVEAL_DIST*.92){const target=pickGalaxyStar(sx,sy);if(target){enterRandomStarSystem(target);drag=null;return}}
 if(!hit&&!lock&&kind>=0&&mode!='Launch'&&q&&B.length<60&&Math.hypot(q[0]-STAR.x,q[1]-STAR.y)>SR+10){STAR.m=GM/G;let v=mode=='Orbit'?orbitV(q[0],q[1],host(q[0],q[1])):{vx:STAR.vx,vy:STAR.vy};B.push({x:q[0],y:q[1],...v,...make(kind),tx:Math.random()*3|0,tr:[],turn:0,a:0});setKind(-1)}else lockOn(hit)}
 else if(drag&&!lock&&kind>=0&&mode=='Launch'&&B.length<60){let l=launch();if(l&&Math.hypot(l.x-STAR.x,l.y-STAR.y)>SR+10){B.push({...l,...make(kind),tx:Math.random()*3|0,tr:[],turn:0,a:Math.atan2(l.y-STAR.y,l.x-STAR.x)});setKind(-1)}}drag=null};
 c.onpointercancel=e=>{pts.delete(e.pointerId);drag=null;two=null;aim=null};
-c.onwheel=e=>{e.preventDefault();zoomBy(Math.exp(e.deltaY*.0012))};
+c.onwheel=e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(e.deltaY*.0012))};
 const $=i=>document.getElementById(i),se=$('se'),thumbs=[];
 K.map((o,i)=>i).sort((a,b)=>(K[b].p||0)-(K[a].p||0)).forEach(i=>{const o=K[i];let b=document.createElement('button');b.className='tab';b.dataset.kind=i;let cv=document.createElement('canvas');cv.width=cv.height=96;b.append(cv,o.n);
 b.onclick=()=>{let was=!lock&&kind==i;if(lock){lock=null;cam.x=ctr.x;cam.z=ctr.z}
@@ -383,15 +384,16 @@ const galaxyStarRecords=()=>{const out=[];if(!gal)return out;const stride=Math.m
 let galT=0;
 function galaxyStarPosition(node){const it=node.it,r=it[0]*GALAXY_VISUAL_SCALE,t=it[1]+galT*(it[3]||9/Math.sqrt(it[0]+1));return[galCenter.x+(it[5]||0)*GALAXY_VISUAL_SCALE+Math.cos(t)*r,it[2]*GALAXY_VISUAL_SCALE,galCenter.z+(it[6]||0)*GALAXY_VISUAL_SCALE+Math.sin(t)*r]}
 galaxyStars=[];
-function buildCosmicAtlas(){const base=[{id:'andromeda',name:'Andromeda Galaxy',type:'andro',x:390000,z:90000,r:38000,seed:10021},{id:'triangulum',name:'Triangulum Galaxy',type:'whirl',x:495000,z:176000,r:17000,seed:10022},{id:'large-magellanic',name:'Large Magellanic Cloud',type:'glob',x:-150000,z:-255000,r:12500,seed:10023},{id:'small-magellanic',name:'Small Magellanic Cloud',type:'glob',x:-205000,z:-298000,r:8200,seed:10024},{id:'whirlpool',name:'Whirlpool Galaxy',type:'whirl',x:690000,z:-235000,r:27000,seed:10025},{id:'sombrero',name:'Sombrero Galaxy',type:'ellip',x:810000,z:245000,r:20000,seed:10026},{id:'m87',name:'Messier 87',type:'ellip',x:-640000,z:420000,r:42000,seed:10027},{id:'centaurus-a',name:'Centaurus A',type:'ellip',x:720000,z:-555000,r:29500,seed:10028}];const R=mulberry32(0x71a9d2);for(let i=0;i<32;i++){const ang=R()*Math.PI*2,d=250000+R()**.75*1450000,types=['milky','andro','barred','ellip','whirl','glob'],type=types[Math.floor(R()*types.length)];base.push({id:'generated-'+i,name:'Generated Galaxy '+String(i+1).padStart(2,'0'),type,x:Math.cos(ang)*d,z:Math.sin(ang)*d,r:7000+R()*36000,seed:(R()*4294967295)>>>0})}return base.map(g=>{const q=mulberry32(g.seed),points=[];for(let i=0;i<320;i++){let rr,ang,y;if(g.type==='ellip'||g.type==='glob'){rr=Math.sqrt(q())*(g.type==='glob'?.8:1);ang=q()*Math.PI*2;y=(q()-.5)*(g.type==='glob'?.3:.2)*rr}else{rr=Math.sqrt(q());ang=(i%2)*Math.PI+Math.log(rr+.09)*2.1+(q()-.5)*.8;y=(q()-.5)*.12}const tone=q();points.push([Math.cos(ang)*rr,y,Math.sin(ang)*rr,tone<.62?0:tone<.9?1:2])}return{...g,points,color:g.type==='ellip'||g.type==='glob'?[.92,.76,.53]:[.58,.72,.98]}})}
+function buildCosmicAtlas(){const base=[{id:'milky-way',name:'Milky Way',type:'milky',x:0,z:0,r:43000,seed:24681357},{id:'barred-scenario',name:'Barred Spiral Galaxy',type:'barred',x:-930000,z:-310000,r:26000,seed:10031},{id:'globular-scenario',name:'Globular Cluster',type:'glob',x:-310000,z:720000,r:13000,seed:10034},{id:'andromeda',name:'Andromeda Galaxy',type:'andro',x:390000,z:90000,r:38000,seed:10021},{id:'triangulum',name:'Triangulum Galaxy',type:'whirl',x:495000,z:176000,r:17000,seed:10022},{id:'large-magellanic',name:'Large Magellanic Cloud',type:'glob',x:-150000,z:-255000,r:12500,seed:10023},{id:'small-magellanic',name:'Small Magellanic Cloud',type:'glob',x:-205000,z:-298000,r:8200,seed:10024},{id:'whirlpool',name:'Whirlpool Galaxy',type:'whirl',x:690000,z:-235000,r:27000,seed:10033},{id:'sombrero',name:'Sombrero Galaxy',type:'ellip',x:810000,z:245000,r:20000,seed:10026},{id:'m87',name:'Messier 87',type:'ellip',x:-640000,z:420000,r:42000,seed:10032},{id:'centaurus-a',name:'Centaurus A',type:'ellip',x:720000,z:-555000,r:29500,seed:10028}];const R=mulberry32(0x71a9d2);for(let i=0;i<32;i++){const ang=R()*Math.PI*2,d=250000+R()**.75*1450000,types=['milky','andro','barred','ellip','whirl','glob'],type=types[Math.floor(R()*types.length)];base.push({id:'generated-'+i,name:'Generated Galaxy '+String(i+1).padStart(2,'0'),type,x:Math.cos(ang)*d,z:Math.sin(ang)*d,r:7000+R()*36000,seed:(R()*4294967295)>>>0})}return base.map(g=>{const q=mulberry32(g.seed),points=[];for(let i=0;i<320;i++){let rr,ang,y;if(g.type==='ellip'||g.type==='glob'){rr=Math.sqrt(q())*(g.type==='glob'?.8:1);ang=q()*Math.PI*2;y=(q()-.5)*(g.type==='glob'?.3:.2)*rr}else{rr=Math.sqrt(q());ang=(i%2)*Math.PI+Math.log(rr+.09)*2.1+(q()-.5)*.8;y=(q()-.5)*.12}const tone=q();points.push([Math.cos(ang)*rr,y,Math.sin(ang)*rr,tone<.62?0:tone<.9?1:2])}return{...g,points,color:g.type==='ellip'||g.type==='glob'?[.92,.76,.53]:[.58,.72,.98]}})}
 const COSMIC_GALAXIES=buildCosmicAtlas();
+function anchorCurrentGalaxy(id){const g=COSMIC_GALAXIES.find(q=>q.id===id);if(!g)return;currentAtlasGalaxyId=id;galCenter={x:g.x,z:g.z};STAR.x=g.x;STAR.y=g.z;cam.x=ctr.x=STAR.x;cam.z=ctr.z=STAR.y}
 const DEEP_FIELD_STARS=(()=>{const R=mulberry32(0x5eeda11),a=[];for(let i=0;i<10000;i++){const u=R()*2-1,t=R()*Math.PI*2,r=4200000+R()*11800000,q=Math.sqrt(1-u*u);a.push(Math.cos(t)*q*r,u*r,Math.sin(t)*q*r)}return a})();
-function drawDeepStarField(drawPoints){drawPoints(DEEP_FIELD_STARS,[.62,.71,.9,.84],1.8)}
+function drawDeepStarField(drawPoints){drawPoints(DEEP_FIELD_STARS,[.62,.71,.9,.58],1.8)}
 function drawCosmicMap(drawPoints){const groups=[[],[],[]];for(const g of COSMIC_GALAXIES){if(g.id===currentAtlasGalaxyId)continue;for(const p of g.points)groups[p[3]].push(g.x+p[0]*g.r,p[1]*g.r,g.z+p[2]*g.r)}drawPoints(groups[0],[.78,.82,.98,1],5.5);drawPoints(groups[1],[.48,.62,.94,1],4.5);drawPoints(groups[2],[1,.78,.53,1],4.8);for(const g of COSMIC_GALAXIES)if(g.id!==currentAtlasGalaxyId)halo(g.x,g.z,g.r*.13,g.color,0)}
 function projectUniversePoint(x,y,z){const v=[x-eye[0],y-eye[1],z-eye[2]],depth=dot(v,F);if(depth<=1)return null;return{x:(dot(v,Rt)/(depth*FOV*W/H)+1)*W/2,y:(1-dot(v,Up)/(depth*FOV))*H/2,depth}}
-function pickGalaxyStar(sx,sy){if(!gal||cam.dist<GALAXY_REVEAL_DIST*1.2||cam.dist>COSMIC_REVEAL_DIST*.92)return null;let best=null,bd=30;for(const node of galaxyStars){const p=galaxyStarPosition(node),q=projectUniversePoint(p[0],p[1],p[2]);if(!q)continue;const d=Math.hypot(q.x-sx,q.y-sy);if(d<bd){bd=d;best=node}}return best}
+function pickGalaxyStar(sx,sy){if(!gal||cam.dist>COSMIC_REVEAL_DIST*.92)return null;let best=null,bd=30;for(const node of galaxyStars){const p=galaxyStarPosition(node),q=projectUniversePoint(p[0],p[1],p[2]);if(!q)continue;const d=Math.hypot(q.x-sx,q.y-sy);if(d<bd){bd=d;best=node}}return best}
 function pickCosmicGalaxy(sx,sy){if(cam.dist<COSMIC_REVEAL_DIST*.9)return null;let best=null,bd=1e9;for(const g of COSMIC_GALAXIES){if(g.id===currentAtlasGalaxyId)continue;const q=projectUniversePoint(g.x,0,g.z);if(!q)continue;const rr=Math.max(34,Math.min(88,g.r/(q.depth*FOV)*H*1.12+18)),d=Math.hypot(q.x-sx,q.y-sy);if(d<rr&&d<bd){bd=d;best=g}}return best}
-function enterGalaxy(g){const centerX=g.x,centerZ=g.z,seed=g.seed>>>0,type=g.type,name=g.name;document.getElementById('clear').click();galCenter={x:centerX,z:centerZ};currentAtlasGalaxyId=g.id;setStar(ST[0]);STAR.x=centerX;STAR.y=centerZ;STAR.m=GM/G;galaxy(type,seed);currentGalaxyName=name;galaxyStars=galaxyStarRecords();cam={...HOME,x:centerX,z:centerZ,dist:GALAXY_START_DISTANCE};ctr={x:centerX,z:centerZ};lock=null;kind=-1;setKind(-1);start=snap();say(name+' • Click a star to enter a generated system • Scroll out to nearby galaxies')}
+function enterGalaxy(g){const seed=g.seed>>>0,type=g.type,name=g.name;const angle=(seed%100000)/100000*6.28318530718;const centerX=Number.isFinite(g.x)?g.x:galCenter.x+Math.cos(angle)*900000;const centerZ=Number.isFinite(g.z)?g.z:galCenter.z+Math.sin(angle)*900000;const atlasId=Number.isFinite(g.x)&&Number.isFinite(g.z)?g.id:null;document.getElementById('clear').click();galCenter={x:centerX,z:centerZ};currentAtlasGalaxyId=atlasId;setStar(ST[0]);STAR.x=centerX;STAR.y=centerZ;STAR.m=GM/G;galaxy(type,seed);currentGalaxyName=name;galaxyStars=galaxyStarRecords();cam={...HOME,x:centerX,z:centerZ,dist:GALAXY_START_DISTANCE};ctr={x:centerX,z:centerZ};lock=null;kind=-1;setKind(-1);start=snap();say(name+' • Click a star to enter a generated system • Keep zooming out to nearby galaxies')}
 function enterRandomStarSystem(node){const pos=galaxyStarPosition(node),oldCenter={...galCenter},oldAtlasId=currentAtlasGalaxyId,oldType=currentGalaxyType,oldSeed=galaxySeedCurrent,oldName=currentGalaxyName,rand=mulberry32(node.seed),roll=rand();let starIndex=roll<.5?0:roll<.73?1:roll<.84?7:roll<.93?2:roll<.97?3:roll<.99?6:4;document.getElementById('clear').click();galCenter=oldCenter;currentAtlasGalaxyId=oldAtlasId;setStar(ST[starIndex]);STAR.x=pos[0];STAR.y=pos[2];STAR.m=GM/G;const count=2+Math.floor(rand()*7),worlds=['Aster','Nereid','Cinder','Verdant','Pelagos','Kora','Borealis','Vesper','Aurum','Nyx','Tethys','Eos'];let orbit=64;for(let i=0;i<count;i++){orbit*=1.28+rand()*.48;const q=rand();let k,t,m;if(q<.43){k=0;t=[10,13,12,17][Math.floor(rand()*4)];m=.12+rand()*.72}else if(q<.72){k=2;t=8;m=.5+rand()*1.25}else if(q<.91){k=3;t=[14,15,9,16][Math.floor(rand()*4)];m=4+rand()*25}else{k=1;t=17;m=.08+rand()*.55}const a=rand()*Math.PI*2,v=Math.sqrt(G*STAR.m/orbit);B.push({nm:worlds[Math.floor(rand()*worlds.length)]+' '+(i+1),k,t,m,tx:Math.floor(rand()*3),x:STAR.x+Math.cos(a)*orbit,y:STAR.y+Math.sin(a)*orbit,vx:-Math.sin(a)*v,vy:Math.cos(a)*v,tr:[],turn:0,a:0})}galaxy(oldType,oldSeed);currentGalaxyName=oldName;galaxyStars=galaxyStarRecords();cam={...HOME,x:STAR.x,z:STAR.y,dist:Math.max(1900,orbit*2.7)};ctr={x:STAR.x,z:STAR.y};lock=null;kind=-1;setKind(-1);start=snap();say('Entered '+node.name+' • '+count+' planets generated • Scroll out to return to '+oldName)}
 
 let paths=[],pathN=0;
@@ -407,12 +409,12 @@ gl.useProgram(dots);gl.uniformMatrix4fv(U(dots,'M'),false,M);
 if(VW['Habitable zone']){const s=Math.sqrt(GM/1.6e6);for(let r=220*s;r<340*s;r+=5){let a=[];for(let i=0;i<=96;i++)a.push(STAR.x+Math.cos(i/15.279)*r,0,STAR.y+Math.sin(i/15.279)*r);pl(a,gl.LINE_STRIP,[.02,.13,.04,1],1)}}
 if(VW.Grid){let a=[];for(let i=-2000;i<=2000;i+=200)a.push(i,0,-2000,i,0,2000,-2000,0,i,2000,0,i);pl(a,gl.LINES,[.09,.1,.12,1],1)}
 if(VW.Orbits)for(const b of B){const h=host(b.x,b.y,b),r=Math.hypot(b.x-h.x,b.y-h.y);let a=[];for(let i=0;i<=96;i++)a.push(h.x+Math.cos(i/15.279)*r,0,h.y+Math.sin(i/15.279)*r);pl(a,gl.LINE_STRIP,[.3,.2,.07,1],1)}
-gl.useProgram(soft);gl.uniformMatrix4fv(U(soft,'M'),false,M);gl.uniform1f(U(soft,'sc'),H*D/(2*FOV));
+gl.useProgram(soft);gl.uniformMatrix4fv(U(soft,'M'),false,M);gl.uniform1f(U(soft,'sc'),H*D/(2*FOV));gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
 const sp=(a,col,ps)=>{if(!a.length)return;gl.bindBuffer(gl.ARRAY_BUFFER,dv);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.uniform4fv(U(soft,'col'),col);gl.uniform1f(U(soft,'ps'),ps);gl.drawArrays(gl.POINTS,0,a.length/3)};
 let hot=[],warm=[],red=[];for(const p of P)(p.t>.66?hot:p.t>.33?warm:red).push(p.x,p.h,p.y);
 sp(hot,[.9,.6,.2,1],6.5);sp(warm,[.7,.26,.04,1],5);sp(red,[.3,.06,.01,1],4);
 let qa=[];for(const q of Q)qa.push(q.x,q.h,q.y);sp(qa,[.5,.45,.37,1],3.2);
-if(gal&&cam.dist>GALAXY_REVEAL_DIST){if(!paused)galT+=dt*speed;const bk=[[],[],[]],pal=gal.pal||[[.42,.28,.11,1],[.13,.19,.34,1],[.6,.55,.4,1]],sz=gal.sz||[34,38,28];for(const it of gal){const r=it[0]*GALAXY_VISUAL_SCALE,t=it[1]+galT*(it[3]||9/Math.sqrt(it[0]+1));bk[it[4]==null?(it[0]<330?0:1):it[4]].push(galCenter.x+(it[5]||0)*GALAXY_VISUAL_SCALE+Math.cos(t)*r,it[2]*GALAXY_VISUAL_SCALE,galCenter.z+(it[6]||0)*GALAXY_VISUAL_SCALE+Math.sin(t)*r)}for(let i=0;i<3;i++)sp(bk[i],pal[i],sz[i]);halo(galCenter.x,galCenter.z,(gal.core||260)*GALAXY_VISUAL_SCALE,pal[0].slice(0,3).map(v=>v*.58),0);if(cam.dist<COSMIC_REVEAL_DIST){let stars=[];for(const node of galaxyStars){const p=galaxyStarPosition(node);stars.push(p[0],p[1],p[2])}sp(stars,[.72,.82,1,1],7.5)}}if(cam.dist>=COSMIC_REVEAL_DIST*.9){drawDeepStarField(sp);drawCosmicMap(sp)}for(const f of FX){halo(f.x,f.y,f.s*(1.6-f.t*.6),[f.t*f.t,f.t*f.t*.5,f.t*f.t*.12]);if(!paused)f.t-=dt*speed*.9}
+if(gal){if(!paused)galT+=dt*speed;const bk=[[],[],[]],pal=gal.pal||[[.42,.28,.11,1],[.13,.19,.34,1],[.6,.55,.4,1]],sz=gal.sz||[34,38,28];for(const it of gal){const r=it[0]*GALAXY_VISUAL_SCALE,t=it[1]+galT*(it[3]||9/Math.sqrt(it[0]+1));bk[it[4]==null?(it[0]<330?0:1):it[4]].push(galCenter.x+(it[5]||0)*GALAXY_VISUAL_SCALE+Math.cos(t)*r,it[2]*GALAXY_VISUAL_SCALE,galCenter.z+(it[6]||0)*GALAXY_VISUAL_SCALE+Math.sin(t)*r)}for(let i=0;i<3;i++)sp(bk[i],pal[i],sz[i]);halo(galCenter.x,galCenter.z,(gal.core||260)*GALAXY_VISUAL_SCALE,pal[0].slice(0,3).map(v=>v*.58),0);if(cam.dist<COSMIC_REVEAL_DIST){let stars=[];for(const node of galaxyStars){const p=galaxyStarPosition(node);stars.push(p[0],p[1],p[2])}sp(stars,[.72,.82,1,1],7.5)}}drawDeepStarField(sp);drawCosmicMap(sp);for(const f of FX){halo(f.x,f.y,f.s*(1.6-f.t*.6),[f.t*f.t,f.t*f.t*.5,f.t*f.t*.12]);if(!paused)f.t-=dt*speed*.9}
 FX=FX.filter(f=>f.t>0);
 gl.useProgram(dots);gl.uniformMatrix4fv(U(dots,'M'),false,M)}
 let lastT=0;
@@ -519,8 +521,7 @@ view();
 gl.viewport(0,0,c.width,c.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 gl.useProgram(ball);gl.uniformMatrix4fv(U(ball,'M'),false,M);gl.uniform3fv(U(ball,'eye'),eye);gl.uniform3fv(U(ball,'tint'),sty.c);gl.uniform3f(U(ball,'sun'),STAR.x,0,STAR.y);
 gl.bindBuffer(gl.ARRAY_BUFFER,sv);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,si);
-gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(false);sphere(eye[0],eye[1],eye[2],100,SKY,2,0,0);
-gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
 sphere(STAR.x,0,STAR.y,SR,T[7][0],sty.bh?3:1,t*.00001,0,0,0,0,STAR);
 for(const b of B){const m=MAT[b.k]||[],sn=sunFor(b);gl.uniform3f(U(ball,'sun'),sn.x,0,sn.y);gl.uniform3fv(U(ball,'tint'),b.sun||sunCol(sn));
 sphere(b.x,0,b.y,rad(b.m),T[b.t||b.k][b.tx],b.sun?1:b.k==6?3:0,t*.000012*(b.tx+2),b.sun?0:m[0],m[1],m[3]||0,m[2],b)}
@@ -595,16 +596,16 @@ peg(){build([['51 Pegasi b',3,25,95,14],['Kepler-452b',2,8,380,8]],0,520);B[0].h
 new(){document.getElementById('new').style.display='flex'},
 random(){const seed=(Math.random()*4294967295)>>>0;enterRandomStarSystem({seed,name:'Generated System '+String(seed%9000+1000)})},
 randomGalaxy(){const types=['milky','andro','barred','whirl','ellip','glob'],type=types[Math.floor(Math.random()*types.length)],seed=(Math.random()*4294967295)>>>0;enterGalaxy({id:'random-'+seed,name:'Generated '+galaxyNameFor(type),type,seed})},
-cosmos(){if(!gal){galaxy('milky',24681357);galaxyStars=galaxyStarRecords()}lockOn(null);cam.dist=COSMIC_REVEAL_DIST*4.5;ctr={x:STAR.x,z:STAR.y};say('Nearby galaxies • click a galaxy to enter')},
+cosmos(){if(!gal){galaxy('milky',24681357);anchorCurrentGalaxy('milky-way');galaxyStars=galaxyStarRecords()}lockOn(null);cam.dist=Math.max(cam.dist,2200000);ctr={x:STAR.x,z:STAR.y};cam.x=STAR.x;cam.z=STAR.y;say('Deep space • Tap a galaxy to travel there')},
 empty(){document.getElementById('clear').click();start=null;hideMenu()},
 moons(){build([['Earth',2,30,900,8]],0,620);const e=B[0];for(let i=0;i<32;i++){const r=48+i*3.6,a=i*2.4,v=Math.sqrt(G*30/r);B.push({nm:' ',k:0,m:.004,tx:i%3,x:e.x+Math.cos(a)*r,y:e.y+Math.sin(a)*r,vx:e.vx-Math.sin(a)*v,vy:e.vy+Math.cos(a)*v,tr:[],turn:0,a:0})}start=snap();lockOn(e);cam.dist=520},
 rings(){build([['Saturn',3,30,900]],0,520);ringAround(B[0],2600);lockOn(B[0]);cam.dist=420},
-galaxy(){build([],0,GALAXY_START_DISTANCE);galaxy('milky',24681357);galaxyStars=galaxyStarRecords();start=snap();say('Milky Way • click a star to enter a generated system')},
-andro(){build([],0,GALAXY_START_DISTANCE);galaxy('andro',10021);galaxyStars=galaxyStarRecords();start=snap()},
-barred(){build([],0,GALAXY_START_DISTANCE);galaxy('barred',10031);galaxyStars=galaxyStarRecords();start=snap()},
-ellip(){build([],0,GALAXY_START_DISTANCE);galaxy('ellip',10032);galaxyStars=galaxyStarRecords();start=snap()},
-whirl(){build([],0,GALAXY_START_DISTANCE);galaxy('whirl',10033);galaxyStars=galaxyStarRecords();start=snap()},
-glob(){build([],0,GALAXY_START_DISTANCE);galaxy('glob',10034);galaxyStars=galaxyStarRecords();start=snap()},
+galaxy(){build([],0,GALAXY_START_DISTANCE);galaxy('milky',24681357);anchorCurrentGalaxy('milky-way');galaxyStars=galaxyStarRecords();start=snap();say('Milky Way • Click a star to enter its system • Zoom out to neighboring galaxies')},
+andro(){build([],0,GALAXY_START_DISTANCE);galaxy('andro',10021);anchorCurrentGalaxy('andromeda');galaxyStars=galaxyStarRecords();start=snap()},
+barred(){build([],0,GALAXY_START_DISTANCE);galaxy('barred',10031);anchorCurrentGalaxy('barred-scenario');galaxyStars=galaxyStarRecords();start=snap()},
+ellip(){build([],0,GALAXY_START_DISTANCE);galaxy('ellip',10032);anchorCurrentGalaxy('m87');galaxyStars=galaxyStarRecords();start=snap()},
+whirl(){build([],0,GALAXY_START_DISTANCE);galaxy('whirl',10033);anchorCurrentGalaxy('whirlpool');galaxyStars=galaxyStarRecords();start=snap()},
+glob(){build([],0,GALAXY_START_DISTANCE);galaxy('glob',10034);anchorCurrentGalaxy('globular-scenario');galaxyStars=galaxyStarRecords();start=snap()},
 impact(){build([['Earth',2,10,520,8]],0,520);const e=B[0];B.push({nm:'Asteroid',k:4,m:2.5,tx:0,x:e.x+230,y:e.y,vx:e.vx-95,vy:e.vy,tr:[],turn:0,a:0});start=snap();lockOn(e);cam.dist=330},
 open(){const j=store.get('os-save');if(!j)return show('No saved sim yet. Make something, then hit Save.');load(j);start=j;hideMenu()},
 save(){const j=snap();start=j;show(store.set('os-save',j)?'Saved! Hit Open to load it.':'Saved for now, but this app won\'t keep it after you close the game.')},
@@ -612,7 +613,7 @@ restart(){if(start)load(start);else document.getElementById('clear').click();hid
 fun(){show('1. Give a gas giant a moon<br>2. Load Our Solar System and throw a black hole in<br>3. Get 6 planets orbiting, set time to 4x, hit Supernova<br>4. Turn the star into a red dwarf and watch the orbits change')},
 ach(){show(Object.entries(A).map(([k,n])=>(got[k]?'&#9733; ':'&#9734; ')+n).join('<br>'))},
 opt(){show('<b>Appearance</b><br><button id="td"><u>Dark mode</u></button><button id="tl"><u>Light mode</u></button>');document.getElementById('td').onclick=()=>theme('dark');document.getElementById('tl').onclick=()=>theme('light')},
-help(){show('Pick a tab and drag to throw.<br>Click a planet once to lock the camera onto it.<br>Scroll out from planetary system to galaxy, then to the nearby-galaxy field.<br>In a galaxy, click a bright star to generate and enter a star system.<br>In the deep field, click another galaxy to enter it.<br>Drag to orbit; right-drag or Shift-drag to pan; pinch to zoom.')},
+help(){show('Pick a tab and drag to throw.<br>Click a planet or star to focus the camera on it.<br>Scroll or pinch to zoom continuously through its planetary system, the surrounding galaxy, and the deep-space galaxy field.<br>Tap a bright galaxy star to enter a generated star system; tap a distant galaxy to travel there.<br>Drag to orbit; right-drag or Shift-drag to pan; pinch to zoom.')},
 credits(){show('<b>ORBIT SANDBOX</b> Beta 2.0<br><br>Created and directed by <b>SuperNinja</b><br><br><b>Game design and art direction</b><br>SuperNinja<br><br><b>Programming and development</b><br>SuperNinja with AI assistance from Claude and OpenAI ChatGPT (GPT-6)<br><br><b>Procedural planets and universe systems</b><br>SuperNinja with AI development assistance<br><br><b>Inspired by</b><br>Universe Sandbox by Giant Army and real astronomical research.<br>ORBIT SANDBOX is an independent project and is not affiliated with Giant Army.<br><br><b>Special thanks</b><br>Everyone playing the beta')},
 solar(){build([['Mercury',0,.08,130,10],['Venus',0,.2,190,11],['Earth',2,.25,270,8],['Mars',0,.12,355,13],['Jupiter',3,2,540,14],['Saturn',3,1.4,740,15],['Uranus',3,.6,930,16],['Neptune',3,.6,1110,9],['Pluto',1,.02,1270,17]],0,2100);B[5].ring=1;
 for(let i=0;i<900;i++){const a=Math.random()*6.283,r=420+Math.random()*55,v=Math.sqrt(GM/r);Q.push({x:Math.cos(a)*r,y:Math.sin(a)*r,h:(Math.random()-.5)*14,vx:-Math.sin(a)*v,vy:Math.cos(a)*v})}start=snap();hideMenu()},
@@ -646,6 +647,6 @@ const nw=document.getElementById('new'),PICS={"empty": "data:image/jpeg;base64,/
 ['ellip','Elliptical (M87)','Giant galaxy with a jet'],
 ['glob','Globular Cluster','Packed ball of old stars']
 ].forEach(([k,n,d])=>{if(k=='#'){const h=document.createElement('h3');h.textContent=n;document.getElementById('presets').append(h);return}const b=document.createElement('button');b.innerHTML='<img alt="" src="'+(PICS[k]||PICS.empty)+'">'+n+'<small>'+d+'</small>';b.onclick=()=>{nw.style.display='none';act[k]();hideMenu()};document.getElementById('presets').append(b)});
-document.getElementById('explore').onclick=()=>{if(!gal){galaxy('milky',24681357);galaxyStars=galaxyStarRecords()}lockOn(null);cam.x=ctr.x=STAR.x;cam.z=ctr.z=STAR.y;if(cam.dist<COSMIC_REVEAL_DIST)cam.dist=cam.dist<GALAXY_REVEAL_DIST?GALAXY_START_DISTANCE:COSMIC_REVEAL_DIST*4.5;else cam.dist=GALAXY_START_DISTANCE;say(cam.dist>=COSMIC_REVEAL_DIST?'Deep space • tap a galaxy to enter':'Galaxy view • tap a star to enter its system')};
+document.getElementById('explore').onclick=()=>{if(!gal){galaxy('milky',24681357);anchorCurrentGalaxy('milky-way');galaxyStars=galaxyStarRecords()}lockOn(null);zoomBy(2.4);say('Keep zooming to travel from planets to stars, galaxies and deep space')};
 document.getElementById('newx').onclick=()=>nw.style.display='none';
 </script></body></html>
