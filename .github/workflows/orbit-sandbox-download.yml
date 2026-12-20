@@ -1,0 +1,24 @@
+name: Package Orbit Sandbox download
+on:
+  push:
+    branches:
+      - orbit-sandbox-galaxy-explorer
+    paths:
+      - 'Orbit Sandbox.html'
+      - '.github/workflows/orbit-sandbox-download.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the test branch
+        uses: actions/checkout@v4
+      - name: Package the playable HTML file
+        uses: actions/upload-artifact@v4
+        with:
+          name: Orbit-Sandbox-download
+          path: Orbit Sandbox.html
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
